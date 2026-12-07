@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Puts the prediction files written by train.py into EXACTLY the format expected by
 the preprint plotting/validation scripts:

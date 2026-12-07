@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """Rotation metrics of a trained theta-model on the WHOLE test set (no file is written in the
 run directory). For each test structure, at the last strain step:
   r_i : Pearson correlation between predicted and reference theta_i over all voxels

@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Crystal-orientation utilities for the rho_GND letter (MAMIE NOVA).
 

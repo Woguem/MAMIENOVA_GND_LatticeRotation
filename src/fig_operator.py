@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Figure: verification of the reconstruction operator used by model C.
 rho_GND rebuilt from the TRUE lattice rotation (Nye tensor, centred differences, as in the

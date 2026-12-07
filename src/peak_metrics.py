@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Peak-focused test metrics, computed from the saved prediction files (no GPU).
 

@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Oracle check for the physical model (route C): can rho_GND be rebuilt from the lattice
 rotations alone, through the Nye tensor?  No training, CPU only, reads the RAW EVPFFT outputs.

@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Figure: GND peaks, direct model vs model C (lattice rotation + Nye tensor).
 

@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Diagnostic: are the peaks under-predicted because the model SMEARS them (uncertain position,
 the MSE optimum is then a blurred, lower peak) or because it predicts a too LOW amount of GND?

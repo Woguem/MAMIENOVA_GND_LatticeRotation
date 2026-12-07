@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Test-set validation figure (Fig. 5 of the letter) and R^2 tables.
 

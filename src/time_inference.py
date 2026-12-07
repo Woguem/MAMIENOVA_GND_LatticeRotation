@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """Inference time of model C: one microstructure = 26 strain increments of 256 x 256,
 network + Nye operator, in chunks of --chunk fields (default 26), after warm-up.
 Random inputs (timing only).

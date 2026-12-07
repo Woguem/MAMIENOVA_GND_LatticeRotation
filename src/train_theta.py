@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Physical model C (MAMIE NOVA, rho_GND letter): the network predicts the LATTICE ROTATION
 theta (3 channels, rad, since the undeformed state, sample frame) and rho_GND is rebuilt

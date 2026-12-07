@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Ceiling of model C: rho_GND rebuilt from the TRUE lattice rotations (Nye tensor, centred
 differences, as EVPFFT) for every test structure of a model-C run, written in the same format

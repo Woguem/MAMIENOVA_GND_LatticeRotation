@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Pre-processing of the 256x256 CPFFT dataset for rho_GND prediction (MAMIE NOVA), option 1:
 ONE task = uniaxial tension along sample x.

@@ -1,3 +1,5 @@
+# Author: Dr Yen Fred Woguem -- MAMIE NOVA project
+# License: MIT (see LICENSE)
 """
 Per-structure figure (Figs. 2-4 of the letter): input microstructure, grain-boundary
 mean trend, ECDF of the grain-boundary absolute error, and CPFFT / prediction /
