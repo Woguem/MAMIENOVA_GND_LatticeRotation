@@ -1,141 +1,135 @@
-# Hybrid FNO–CNN for GND-density prediction in polycrystalline aluminium
+# MAMIE NOVA: predicting GND fields with neural operators via lattice rotations
 
-**Author:** Dr Yen Fred Woguem
-**Project:** MAMIE NOVA — crystal-plasticity deep learning
+Part of the MAMIE NOVA project. Code for the article *"Predicting geometrically necessary dislocation fields in polycrystals by learning lattice rotations"* (Y. F. Woguem et al., submitted to *Modelling and Simulation in Materials Science and Engineering*).
 
-Source code supporting the manuscript:
-
-> *A hybrid Fourier neural operator–convolutional surrogate for predicting geometrically necessary dislocation density in polycrystalline aluminum.*
-
-## Overview
-
-The repository contains three independent training/evaluation scripts. All three predict the same quantity — the local **geometrically necessary dislocation (GND) density field, ρ_GND** — from the same inputs, so their results can be compared directly.
-
-| Script | Model | Role in the manuscript |
-|---|---|---|
-| `fno_cnn.py` | Hybrid FNO–CNN: each block sums a spectral convolution, a 1×1 bypass and a local branch of four 3×3 circular convolutions | Proposed model |
-| `fno.py` | Fourier neural operator: spectral convolution + 1×1 bypass, with residual connection | Baseline |
-| `cnn.py` | Fully convolutional network (7×7 circular convolutions, no down-sampling) | Baseline |
-
-## Inputs and output
-
-Each sample is one strain step of one CPFFT simulation, on a 128 × 128 grid.
-
-**Input — 6 channels**
-
-| Channel | Quantity | Pre-processing |
-|---|---|---|
-| 0 | Applied macroscopic strain ε₁₁ (read from the file name, e.g. `Outputs_0_025.bin` → 0.025) | Normalised to [−1, 1] over [0, 0.05] |
-| 1 | Initial dislocation density ρ₀ (from `rho0.txt`) | log₁₀(ρ₀ + 1), normalised to [−1, 1] over [10¹⁰, 10¹⁴] m⁻² |
-| 2–5 | Local crystal orientation as a unit quaternion (q1–q4), computed from the Euler angles (φ₁, Φ, φ₂) | Hemisphere convention q4 ≥ 0 |
-
-**Output — 1 channel**
-
-| Channel | Quantity | Pre-processing |
-|---|---|---|
-| 0 | ρ_GND (m⁻²) | log₁₀(ρ_GND + 1), normalised to [−1, 1] using the global min/max computed over the whole dataset |
-
-Test metrics (RMSE, MAE) are reported after inverting the normalisation and the log transform, i.e. in m⁻².
-
-## Data format
-
-Set `DATASET_PATH` to a directory containing simulation folders named `structure_*`:
+The density of geometrically necessary dislocations (GND), ρ_GND, is concentrated in narrow bands, which neural surrogates trained on ρ_GND tend to smooth out. Here a neural network predicts the **lattice rotation field θ** instead, and ρ_GND is computed from it with a **fixed, differentiable Nye operator**. This model is called the **θ-model** in the article (`model C` in the code). It is compared with a **direct model** that predicts ρ_GND with the same network, inputs and data.
 
 ```
-dataset/
-├── structure_0_nt/
-│   └── Outputs/
-│       ├── rho0.txt
-│       ├── Outputs_0_000.bin   # ε = 0, used only for the normalisation range
-│       ├── Outputs_0_002.bin
-│       ├── Outputs_0_004.bin
-│       └── ...
-├── structure_1_nt/
-│   └── Outputs/
-│       └── ...
-└── ...
+inputs (orientation descriptor H, misorientation map, strain, ρ0)
+        │
+        ▼
+  network (CNN, FNO or hybrid FNO–CNN)  ──►  θ = (θx, θy, θz)
+                                               │
+                                               ▼
+                         Nye operator:  α = κᵀ − tr(κ) I,  κ = ∇θ
+                                               │
+                                               ▼
+                                     ρ_GND = ‖α‖_F / b
 ```
 
-Each `Outputs_0_YYY.bin` file is a Fortran-unformatted binary file (float32, 4-byte record markers) with 17 records of size 128 × 128 × 1, in this order:
+## Contents
 
-| Records | Fields | Used |
-|---|---|---|
-| 1–6 | ε₁₁, ε₂₂, ε₃₃, ε₃₂, ε₃₁, ε₁₂ | No |
-| 7–12 | σ₁₁, σ₂₂, σ₃₃, σ₃₂, σ₃₁, σ₁₂ | No |
-| 13 | ρ_GND | Target |
-| 14 | ρ_SSD | No |
-| 15–17 | φ₁, Φ, φ₂ (radians) | Input (→ quaternions) |
+All scripts are in `src/` and are run from the repository root.
 
-`rho0.txt` contains a single number; Fortran exponents (`1.0d12`) are accepted.
+| File (`src/`) | Role |
+|---|---|
+| `preprocess_256.py` | Builds the ρ_GND dataset from the raw CPFFT outputs (one `.npz` per microstructure, train/validation/test split) |
+| `preprocess_theta.py` | Extracts the lattice-rotation targets θ from the raw CPFFT orientations and checks the Nye operator on the exact rotations |
+| `check_nye.py` | Nye operator and rotation utilities used by the scripts above |
+| `orientation.py` | Euler angles, rotation matrices and quaternions |
+| `train.py` | Network architectures (CNN, FNO, hybrid FNO–CNN), input features and training of the **direct model** |
+| `train_theta.py` | Training and testing of the **θ-model** (rotation targets, differentiable Nye operator, loss of Eq. 5) |
+| `fix_predictions.py` | Puts the prediction files of `train.py` into the format read by the figure scripts |
+| `make_oracle.py` | ρ_GND rebuilt from the exact rotations (upper bound of the θ-model) |
+| `peak_metrics.py` | Peak level (top-1 % ratio) and RMSE on the test set |
+| `smear_check.py` | Peak level after Gaussian smoothing and total GND content |
+| `rot_metrics.py` | Pearson correlation and gradient ratio G of the predicted rotations on the test set |
+| `time_inference.py` | Inference time per microstructure |
+| `fig_operator.py` | Fig. 2 (verification of the Nye operator) |
+| `fig_peaks.py` | Fig. 3 (GND peaks, direct model versus θ-model) |
+| `plot_structure.py` | Figs. 4–6 (prediction of one microstructure for each architecture) |
+| `validation_figure.py` | Fig. 7 (test-set statistics) |
+| `fig_rotation.py` | Fig. 8 (predicted lattice rotations) |
 
 ## Installation
 
+Tested with Python 3.10, PyTorch 2.5.1 (CUDA 12.1), NumPy 2.1, SciPy 1.15, Matplotlib 3.10 and pandas 2.3. A CUDA GPU is recommended for training.
+
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+git clone https://github.com/Woguem/MAMIENOVA_PROJECT.git
+cd MAMIENOVA_PROJECT
+pip install -r requirements.txt
 ```
 
-PyTorch builds depend on your OS and CUDA version. If you need GPU support, first install the matching build from <https://pytorch.org/get-started/locally/>, then install the remaining packages.
+## Data
+
+The CPFFT simulations (1000 columnar aluminium polycrystals, 256 × 256 voxels, uniaxial tension up to 5 %, 26 saved increments) are **available from the authors on request**.
+
+After pre-processing, the scripts expect:
+
+- `dataset_gnd256_npz/`: one `<structure>.npz` per microstructure with
+  `rhognd` (26, 256, 256) in m⁻², `euler0` (3, 256, 256) Bunge angles in rad, `strain` (26,), `rho0` (scalar) and `load`, plus `split.json` (lists `train`, `val`, `test`);
+- `dataset_theta256/`: one `<structure>.npz` per microstructure with `theta` (26, 3, 256, 256), the lattice rotation vector in rad, in the sample frame.
 
 ## Usage
 
-```bash
-export DATASET_PATH="/absolute/path/to/dataset"
-export RESULTS_PATH="/absolute/path/to/results"
+In the commands below, `DATA` is the folder that contains the data and `RES` the folder for the results.
 
-python src/fno_cnn.py   # proposed hybrid model
-python src/fno.py       # FNO baseline
-python src/cnn.py       # CNN baseline
+**1. Pre-processing**
+
+```bash
+python src/preprocess_256.py   --src $DATA/dataset --dst $DATA/dataset_gnd256_npz --workers 16
+python src/preprocess_theta.py --src $DATA/dataset --npz $DATA/dataset_gnd256_npz --dst $DATA/dataset_theta256 --workers 8
 ```
 
-Use a separate `RESULTS_PATH` for each model, since all scripts write files with the same names.
+**2. Training the θ-model** (three architectures, seeds 1 to 3)
 
-Each script:
+```bash
+for m in hybrid fno; do for s in 1 2 3; do
+  python src/train_theta.py --data $DATA/dataset_gnd256_npz --theta-data $DATA/dataset_theta256 \
+         --out $RES/theta_model --model $m --seed $s --no-grid --film --save-structures structure_106_nt
+done; done
+for s in 1 2 3; do
+  python src/train_theta.py --data $DATA/dataset_gnd256_npz --theta-data $DATA/dataset_theta256 \
+         --out $RES/theta_model --model cnn --seed $s --lr 1e-4 --no-grid --film
+done
+```
 
-1. computes the ρ_GND normalisation range over the dataset;
-2. splits the **structures** (not individual strain steps) at random into 80 % train, 10 % validation and 10 % test, with seed 42;
-3. trains with MSE loss on the normalised target, using AdamW (lr = 1e-4, weight decay = 1e-4) and 4× data augmentation (the original map, two mirror images and a 180° in-plane rotation), validating every 3 epochs with early stopping;
-4. evaluates the best checkpoint on the test structures.
+Default settings: AdamW, learning rate 3 × 10⁻⁵, weight decay 10⁻², batch of 3 fields, dropout 0.1, 8 Fourier modes, width 64, 6 layers, λ = 1, early stopping after 10 epochs without improvement (at most 100 epochs). Each run writes the best model (`best_model.pth`), the test predictions (`predictions/`) and a `summary.json` with the test RMSE.
 
-## Main hyperparameters
+**3. Training the direct model** (hybrid, seed 1)
 
-All values are set in the `config` dictionary of each script.
+The direct model uses the same 12 input channels, network and training settings as the hybrid θ-model; its target is √ρ_GND scaled to [−1, 1]. The defaults of `train.py` differ, so all settings are given explicitly.
 
-## Outputs
+```bash
+python src/train.py --data $DATA/dataset_gnd256_npz --out $RES/direct --model hybrid --seed 1 \
+       --inputs cubic4 --target sqrt --scale minmax --no-grid --film \
+       --lr 3e-5 --wd 1e-2 --dropout 0.1 --modes 8 --width 64 --layers 6 \
+       --batch 3 --patience 10 --sched none --val-every 1 --epochs 100 \
+       --save-structures structure_106_nt
+python src/fix_predictions.py --results $RES/direct --data $DATA/dataset_gnd256_npz
+```
 
-These files are written to `RESULTS_PATH`:
+**4. Evaluation**
 
-| File | Content |
-|---|---|
-| `data_split.json` | Train / validation / test structure lists |
-| `best_model.pth` | Best checkpoint (by validation loss) |
-| `training_history_phase1.csv`, `training_curves.png` | Loss history |
-| `tensorboard_logs/` | TensorBoard logs |
-| `structure_*.npz` | Per test structure: `strain`, `quaternion`, `true_rhognd`, `pred_rhognd` (m⁻²) |
-| `test_results_info.txt` | RMSE / MAE statistics and IQR outliers |
-| `rmse_boxplots_all_channels.png`, `mae_boxplots_all_channels.png` | Error distributions |
+```bash
+python src/peak_metrics.py --runs theta=$RES/theta_model/hybrid_seed1 direct=$RES/direct/hybrid_seed1
+python src/smear_check.py  --runs theta=$RES/theta_model/hybrid_seed1 direct=$RES/direct/hybrid_seed1
+python src/rot_metrics.py  --run $RES/theta_model/hybrid_seed1 --data $DATA/dataset_gnd256_npz \
+                       --theta-data $DATA/dataset_theta256 --csv rot_metrics.csv
+python src/time_inference.py --run $RES/theta_model/hybrid_seed1
+```
 
-## Reproducibility
+**5. Figures**
 
-The scripts fix the Python, NumPy and PyTorch seeds (42) and enable deterministic cuDNN. Deterministic algorithms are enforced in `fno_cnn.py` and `cnn.py`. Bitwise reproducibility is still not guaranteed across different hardware, CUDA/cuDNN or library versions.
+`plot_structure.py` and `validation_figure.py` read the results folder from `--results` (default: `./results`).
 
-For each run, record:
+```bash
+python src/fig_operator.py --npz $DATA/dataset_gnd256_npz --theta $DATA/dataset_theta256 --structure structure_106_nt --out figures
+python src/fig_peaks.py --truth-run $RES/theta_model/hybrid_seed1 --direct-run $RES/direct/hybrid_seed1 --structure structure_106_nt --out figures
+for m in hybrid fno cnn; do python src/plot_structure.py --model $m --seed 1 --results $RES/theta_model --structures structure_106_nt; done
+python src/validation_figure.py --results $RES/theta_model --models hybrid fno cnn --seed 1
+python src/fig_rotation.py --run $RES/theta_model/hybrid_seed1 --structure structure_106_nt --out figures
+```
 
-- the commit of this repository;
-- the Python, PyTorch, NumPy and CUDA versions;
-- the dataset version;
-- `data_split.json` and `best_model.pth`.
+## Previous version
 
-## Data availability
-
-- **Dataset:** https://huggingface.co/datasets/Woguem/cpfft-aluminum-gnd
+The code of the earlier version of this project (hybrid FNO–CNN predicting ρ_GND directly on 128 × 128 grids) is kept under the tag [`v1-hybrid-128`](https://github.com/Woguem/MAMIENOVA_PROJECT/tree/v1-hybrid-128).
 
 ## Citation
 
-If you use this code, please cite the accompanying manuscript : ......
+If you use this code, please cite the article (reference to be added on publication).
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+This code is released under the MIT License (see `LICENSE`).
